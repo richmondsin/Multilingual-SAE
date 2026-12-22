@@ -1,7 +1,7 @@
 <div align="center">
 <h1>Multilingual-SAE: Cross-Linguistic Activation Gaps in Gemma-2-2B</h1>
 
-<a href="https://richmondsin.github.io/Multilingual-SAE/"><img src="assets/embedding_similarity.png" alt="Cosine similarity between English and nine other languages across the 26 layers of Gemma-2-2B" width="80%"></a>
+<a href="https://richmondsin.github.io/Multilingual-SAE/"><img src="assets/multilingual_sae_cover.gif" alt="Ten languages compared: their embeddings look alike, their SAE activations and accuracy differ widely, and fine-tuning raises the activations" width="100%"></a>
 </div>
 
 <div align="center">
@@ -64,6 +64,10 @@ The main fine-tuning run uses 4,000 samples from all nine non-English languages,
 LoRA on layers 0 to 20.
 
 ## 📊 Results
+
+### Embedding similarity to English
+
+<p align="center"><img src="assets/embedding_similarity.png" alt="Cosine similarity between English and nine other languages across the 26 layers of Gemma-2-2B" width="80%"></p>
 
 ### Activation gap between the language groups
 
