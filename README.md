@@ -1,7 +1,7 @@
 <div align="center">
 <h1>SAE Language Bias: Cross-Linguistic Activation Gaps in Gemma-2-2B</h1>
 
-<a href="https://arxiv.org/abs/2507.18918"><img src="assets/embedding_similarity.png" alt="Cosine similarity between English and nine other languages across the 26 layers of Gemma-2-2B" width="80%"></a>
+<a href="https://richmondsin.github.io/sae_language_bias/"><img src="assets/embedding_similarity.png" alt="Cosine similarity between English and nine other languages across the 26 layers of Gemma-2-2B" width="80%"></a>
 </div>
 
 <div align="center">
@@ -15,6 +15,7 @@ Yang Zhang
 
 National University of Singapore
 
+[![Website](https://img.shields.io/badge/Website-SAE%20Language%20Bias-blue)](https://richmondsin.github.io/sae_language_bias/)
 [![arXiv](https://img.shields.io/badge/arXiv-2507.18918-b31b1b)](https://arxiv.org/abs/2507.18918)
 [![Paper page](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Paper-yellow)](https://huggingface.co/papers/2507.18918)
 
@@ -25,7 +26,8 @@ This repository contains the code of **Uncovering Cross-Linguistic Disparities i
 Multilingual LLMs generalize well across languages, but medium-to-low resource languages still score lower on common
 benchmarks. We use Sparse Autoencoders (SAEs) from Gemma Scope to compare how strongly Gemma-2-2B activates for 10 languages,
 across all 26 residual layers. Languages can look similar in embedding space while their SAE features respond much more
-weakly. We then fine-tune with LoRA to bring these activations closer to those of English.
+weakly. We then fine-tune with LoRA to bring these activations closer to those of English. The project page is
+[richmondsin.github.io/sae_language_bias](https://richmondsin.github.io/sae_language_bias/).
 
 ## ✨ Highlights
 
@@ -174,6 +176,7 @@ bash run_gemma_finetuned_eval_in_tmux_1.sh
 06 Fine-tuned Benchmark Evaluations/               tests of the base and fine-tuned models
 07 Fine-tuned Activation Calculation & Analysis/   SAE activations of the fine-tuned model, ratios and plots
 assets/                                            the figures of this README
+docs/                                              the project page
 requirements.txt                                   Python packages
 tasks_list.txt                                     the tasks of lm-evaluation-harness
 ```

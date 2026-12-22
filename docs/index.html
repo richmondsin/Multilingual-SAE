@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uncovering Cross-Linguistic Disparities in LLMs using Sparse Autoencoders</title>
+<meta name="description" content="Languages can look alike in embedding space while a model's features respond far more weakly to some of them. We measure this gap in Gemma-2-2B with sparse autoencoders, across 26 layers and 10 languages.">
+<meta property="og:title" content="Uncovering Cross-Linguistic Disparities in LLMs using Sparse Autoencoders">
+<meta property="og:description" content="Similar embeddings can hide very different activations. A study of Gemma-2-2B across 26 layers and 10 languages.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://richmondsin.github.io/sae_language_bias/">
+<meta name="theme-color" content="#ffffff">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="static/style.css?v=2">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topnav" id="topnav">
+  <a class="brand" href="#top">SAE Language Bias</a>
+  <nav aria-label="Sections">
+    <a href="#problem">Problem</a><a href="#method">Method</a><a href="#results">Results</a><a href="#layers">Layers</a><a href="#tuning">Fine-tuning</a><a href="#languages">Languages</a>
+  </nav>
+  <a class="btn small" href="https://github.com/richmondsin/sae_language_bias" target="_blank" rel="noopener">GitHub &nearr;</a>
+</header>
+
+<section class="hero" id="top">
+  <p class="kicker">Gemma-2-2B &middot; 26 layers &middot; 10 languages</p>
+  <h1>Uncovering Cross-Linguistic Disparities in LLMs using Sparse Autoencoders</h1>
+  <p class="hero-sub">Similar embeddings can hide different activations</p>
+  <p class="authors">
+    <a href="https://richmondsin.github.io/" target="_blank" rel="noopener">Richmond Sin Jing Xuan</a>
+    <span>Jalil Huseynov</span>
+    <span>Yang Zhang</span>
+  </p>
+  <p class="affil">National University of Singapore</p>
+  <div class="buttons">
+    <a class="btn" href="https://arxiv.org/abs/2507.18918" target="_blank" rel="noopener">Paper &nearr;</a>
+    <a class="btn solid" href="https://github.com/richmondsin/sae_language_bias" target="_blank" rel="noopener">Code &nearr;</a>
+    <a class="btn" href="https://huggingface.co/papers/2507.18918" target="_blank" rel="noopener">Hugging Face &nearr;</a>
+    <a class="btn" href="#layers">Layers</a>
+  </div>
+  <figure class="film" id="film" aria-label="Ten languages compared by embedding similarity, SAE activation, accuracy and improvement after fine-tuning">
+    <div class="film-top">
+      <p class="what" id="film-what"></p>
+      <div class="legend"><span><i class="dot en"></i>English</span><span><i class="dot hi"></i>High-resource</span><span><i class="dot lo"></i>Medium-to-low resource</span></div>
+    </div>
+    <div id="film-canvas"></div>
+    <div class="film-foot">
+      <button class="ctl play" id="film-play" aria-label="Pause"></button>
+      <p id="film-cap"></p>
+    </div>
+    <div class="film-ch" id="film-ch"></div>
+  </figure>
+</section>
+
+<main id="main">
+
+<section class="col intro">
+  <p class="tldr">Multilingual language models work well in some languages and poorly in others, even when their embeddings
+    suggest that they represent all of them alike. We use <b>sparse autoencoders</b> to look at the features inside
+    Gemma-2-2B. The same phrase activates these features far more weakly in medium-to-low resource languages, and the size
+    of this gap goes hand in hand with lower accuracy. Fine-tuning can close much of the activation gap, but that alone does
+    not reliably raise accuracy.</p>
+  <dl class="nums" data-rv>
+    <div><dt>26.27%</dt><dd>largest activation gap between the language groups, in layer 6</dd></div>
+    <div><dt>19.89%</dt><dd>gap that remains in the last layer</dd></div>
+    <div><dt>&minus;0.95</dt><dd>correlation between activation difference and ARC-Challenge accuracy</dd></div>
+    <div><dt>+87.69%</dt><dd>activation improvement for Malayalam after fine-tuning</dd></div>
+  </dl>
+</section>
+
+<section id="problem" class="section">
+  <div class="col">
+    <h2>The problem</h2>
+    <p>Gemma-2-2B answers 53.7% of ARC-Challenge questions correctly in English, but only 26.2% in Marathi and 26.3% in
+      Malayalam. All three benchmarks have four options per question, so random guessing already gives 25%.</p>
+    <p>Hindi, Marathi and Malayalam score lowest on every benchmark. The line between the two groups is not sharp, though:
+      Indonesian and Catalan come close to several high-resource languages, and sometimes pass them.</p>
+  </div>
+  <figure class="fig wide" data-rv>
+    <div class="legend"><span><i class="dot en"></i>English</span><span><i class="dot hi"></i>High-resource</span><span><i class="dot lo"></i>Medium-to-low resource</span></div>
+    <div class="charts" id="acc"></div>
+    <figcaption>Accuracy (%) of Gemma-2-2B before fine-tuning. The dashed line marks random guessing.</figcaption>
+  </figure>
+  <div class="col">
+    <p>Embeddings do not explain this. In the intermediate layers, most languages stay above a cosine similarity of 0.8 to
+      English. So where inside the model does the difference arise?</p>
+  </div>
+</section>
+
+<section id="method" class="section">
+  <div class="col">
+    <h2>The method</h2>
+    <p>Cosine similarity shows whether two representations point in the same direction. It does not show how strongly the
+      model's learned features respond. A sparse autoencoder (SAE) splits the activations of a layer into many features that
+      are easier to interpret, so we can compare the strength of each feature across languages.</p>
+  </div>
+  <figure class="fig wide" data-rv>
+    <div class="flow">
+      <div><span class="tag">Step 1</span><h3>Collect phrases</h3><p>We take English phrases from Neuronpedia that reach at least 80% of a feature's highest activation, and keep three tokens on each side of the peak.</p></div>
+      <div><span class="tag">Step 2</span><h3>Translate</h3><p>Helsinki-NLP models translate the phrases into nine languages. This gives about six million phrases.</p></div>
+      <div><span class="tag">Step 3</span><h3>Measure activations</h3><p>We run each phrase through Gemma-2-2B and the Gemma Scope SAEs, in all 26 layers, and compare every language with English.</p></div>
+      <div><span class="tag">Step 4</span><h3>Align</h3><p>LoRA fine-tuning pulls the activations of the other languages toward those of English.</p></div>
+    </div>
+  </figure>
+  <div class="col">
+    <p>The fine-tuning loss has two terms. The first reduces the difference between the English activation
+      <i>u</i> and the activation <i>v</i> of the other language. The second keeps English close to its original activation,
+      so that the other languages do not improve at its expense.</p>
+    <p class="eq">f(u, v) <span>=</span> <span>|</span>u <span>&minus;</span> v<span>|</span> <span>+</span> &alpha; <span>&middot;</span> <span>&#8214;</span>u <span>&minus;</span> u<sub>orig</sub><span>&#8214;</span><sup><span>2</span></sup></p>
+    <p>We train on 4,000 samples from all nine languages for two iterations, with &alpha; = 1. LoRA adapts layers 0 to 20, and
+      the loss is computed at layer 20.</p>
+  </div>
+</section>
+
+<section id="results" class="section">
+  <div class="col">
+    <h2>Results</h2>
+    <p>At layer 20, all nine languages have a cosine similarity of at least 0.81 to English. Their SAE activations are a
+      different story. Spanish and Italian reach a little over half of the English level, Hindi reaches 10%, and Marathi
+      less than 4%.</p>
+  </div>
+  <figure class="fig mid" data-rv>
+    <h3>Similar embeddings, different activations</h3>
+    <div class="legend"><span><i class="dot hollow"></i>Embedding similarity to English</span><span><i class="dot hi"></i>SAE activation, high-resource</span><span><i class="dot lo"></i>SAE activation, medium-to-low resource</span></div>
+    <div class="dumb" id="dumb"></div>
+    <figcaption>Layer 20, with English at 100%. The numbers give the mean SAE activation over the first 4,000 features.</figcaption>
+  </figure>
+  <div class="col">
+    <p>The gap between the two groups appears in every layer. It grows from 18.06% in layer 0 to a peak of 26.27% in layer 6,
+      falls to about 20.5% in the middle layers, and climbs to a smaller second peak in layer 19.</p>
+  </div>
+  <div class="pair">
+    <figure class="fig" data-rv>
+      <h3>The gap in each layer</h3>
+      <div class="plot" id="gap"></div>
+      <figcaption>Difference in mean activation, relative to English, between high-resource and medium-to-low resource languages.</figcaption>
+    </figure>
+    <figure class="fig" data-rv>
+      <h3>Weaker activations, lower accuracy</h3>
+      <div class="seg" id="bench-seg" role="group" aria-label="Benchmark"><button type="button" class="on" aria-pressed="true">ARC</button><button type="button" aria-pressed="false">HellaSwag</button><button type="button" aria-pressed="false">MMLU</button></div>
+      <div class="plot" id="scatter"></div>
+      <figcaption>Activation at layer 20 against accuracy, for each language.</figcaption>
+    </figure>
+  </div>
+  <div class="col">
+    <p>The paper correlates each language's mean activation difference with its accuracy. Pearson's r is &minus;0.95 on
+      ARC-Challenge, &minus;0.93 on HellaSwag and &minus;0.95 on MMLU. Measuring activations needs only translated phrases and
+      a forward pass, so the gap could serve as an early sign of which languages a model serves poorly, before any labeled
+      benchmark is run.</p>
+  </div>
+</section>
+
+<section id="layers" class="section">
+  <div class="col">
+    <h2>Layer by layer</h2>
+    <p>Move through the 26 layers of Gemma-2-2B to see how similar each language looks to English, and how large the
+      activation gap is at the same depth.</p>
+  </div>
+  <div class="fig wide">
+    <div class="layer-ctl"><output id="layer-out" for="layer">Layer 6</output><input type="range" id="layer" min="0" max="25" step="1" value="6" aria-label="Layer"></div>
+    <div class="explorer">
+      <div>
+        <h3>Embedding similarity to English</h3>
+        <div class="legend"><span><i class="dot hi"></i>High-resource</span><span><i class="dot lo"></i>Medium-to-low resource</span></div>
+        <div class="plot" id="ex-sim"></div>
+        <h3>Activation gap between the groups</h3>
+        <div class="plot" id="ex-gap"></div>
+      </div>
+      <div class="readout">
+        <div class="big" id="ex-big"></div>
+        <p>activation gap in this layer</p>
+        <h3>Similarity in this layer</h3>
+        <div class="bars plain" id="ex-bars"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="tuning" class="section">
+  <div class="col">
+    <h2>Closing the gap</h2>
+    <p>After fine-tuning, activations rise for all nine languages. The three languages that started with the weakest
+      activations gain the most, and Spanish and Italian, which were already closest to English, gain the least. English
+      keeps at least 90% of its original activation in every case.</p>
+  </div>
+  <div class="pair">
+    <figure class="fig" data-rv>
+      <h3>Activation improvement</h3>
+      <div class="bars plain" id="gain"></div>
+      <figcaption>Improvement (%) at layer 20 for each language.</figcaption>
+    </figure>
+    <figure class="fig" data-rv>
+      <h3>English activation that is kept</h3>
+      <div class="bars plain" id="keep"></div>
+      <figcaption>Retention (%) of the English activation, measured for each language.</figcaption>
+    </figure>
+  </div>
+  <div class="col">
+    <p>Accuracy is another matter. We tested the fine-tuned model on Malayalam. ARC-Challenge improves by 1.4 points, but its
+      score stays close to chance, and MMLU and HellaSwag drop.</p>
+  </div>
+  <div class="pair">
+    <figure class="fig" data-rv>
+      <h3>Malayalam accuracy</h3>
+      <table class="tbl num">
+        <thead><tr><th>Benchmark</th><th>Before</th><th>After</th><th>Change</th></tr></thead>
+        <tbody>
+          <tr><th>ARC-Challenge</th><td>26.34</td><td>27.77</td><td class="up">+1.44</td></tr>
+          <tr><th>MMLU</th><td>29.05</td><td>25.10</td><td class="down">&minus;3.95</td></tr>
+          <tr><th>HellaSwag</th><td>29.44</td><td>27.03</td><td class="down">&minus;2.41</td></tr>
+        </tbody>
+      </table>
+      <figcaption>Accuracy (%) before and after fine-tuning at layer 20. Changes are computed before rounding.</figcaption>
+    </figure>
+    <figure class="fig" data-rv>
+      <h3>Malayalam across the layers</h3>
+      <div class="table-scroll"><table class="tbl num">
+        <thead><tr><th>Layer</th><th>Improvement</th><th>English kept</th></tr></thead>
+        <tbody>
+          <tr><th>0</th><td>68.21</td><td>81.08</td></tr>
+          <tr><th>4</th><td>71.12</td><td>90.85</td></tr>
+          <tr><th>6</th><td>74.11</td><td>90.10</td></tr>
+          <tr><th>8</th><td>83.25</td><td>80.25</td></tr>
+          <tr><th>12</th><td>77.89</td><td>83.33</td></tr>
+          <tr><th>15</th><td>86.28</td><td>95.75</td></tr>
+          <tr><th>18</th><td>87.54</td><td>87.30</td></tr>
+          <tr><th>21</th><td>88.83</td><td>87.73</td></tr>
+          <tr><th>25</th><td>87.30</td><td>86.70</td></tr>
+        </tbody>
+      </table></div>
+      <figcaption>Activation improvement and English retention (%) in selected layers.</figcaption>
+    </figure>
+  </div>
+  <div class="col">
+    <p>Aligning activations changes how strongly the features fire. It does not give the model knowledge that it never learned
+      in that language. We see alignment as a complement to adding target-language data, not a replacement for it.</p>
+  </div>
+</section>
+
+<section id="languages" class="section">
+  <div class="col"><h2>Languages</h2></div>
+  <div class="fig wide">
+    <div class="bench-cards cards2">
+      <div class="bcard"><div class="bcard-head"><span class="tag">English is the reference</span><h3>High-resource</h3><span class="count">5 languages</span></div>
+        <p>Spanish and Italian respond most like English. Chinese and Russian are further away, at about the level of Catalan.</p>
+        <ul class="langs"><li>English</li><li>Chinese<i lang="zh">中文</i></li><li>Russian<i lang="ru">Русский</i></li><li>Spanish<i lang="es">Español</i></li><li>Italian<i lang="it">Italiano</i></li></ul></div>
+      <div class="bcard"><div class="bcard-head"><span class="tag">Weaker activations</span><h3>Medium-to-low resource</h3><span class="count">5 languages</span></div>
+        <p>Hindi, Marathi and Malayalam show the largest gaps. Indonesian and Catalan sit much closer to the first group.</p>
+        <ul class="langs"><li>Indonesian<i lang="id">Bahasa Indonesia</i></li><li>Catalan<i lang="ca">Català</i></li><li>Hindi<i lang="hi">हिन्दी</i></li><li>Marathi<i lang="mr">मराठी</i></li><li>Malayalam<i lang="ml">മലയാളം</i></li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section id="limits" class="section">
+  <div class="col">
+    <h2>Limitations</h2>
+    <ol class="steps">
+      <li><b>Translation.</b> Machine translation adds noise, above all in lower-resource languages, so part of the gap may come from the translations.</li>
+      <li><b>One model.</b> We study only Gemma-2-2B. Other model families may behave differently.</li>
+      <li><b>One language tested after fine-tuning.</b> We measured benchmark accuracy after fine-tuning only for Malayalam.</li>
+      <li><b>Averages.</b> We sample features and average over phrases, which can hide gaps that sit in a small number of features.</li>
+    </ol>
+  </div>
+</section>
+
+<section id="bibtex" class="section">
+  <div class="col">
+    <h2>Citation</h2>
+    <div class="bib">
+      <button class="btn small" id="copy-bib">Copy</button>
+<pre><code id="bib-code">@misc{sin2025uncovering,
+  title  = {Uncovering Cross-Linguistic Disparities in LLMs
+            using Sparse Autoencoders},
+  author = {{Richmond Sin Jing Xuan} and Jalil Huseynov and Yang Zhang},
+  year   = {2025},
+  eprint = {2507.18918},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url    = {https://arxiv.org/abs/2507.18918}
+}</code></pre>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <p>National University of Singapore</p>
+  <p><a href="https://arxiv.org/abs/2507.18918" target="_blank" rel="noopener">Paper</a> &middot;
+     <a href="https://github.com/richmondsin/sae_language_bias" target="_blank" rel="noopener">Code</a> &middot;
+     <a href="https://huggingface.co/papers/2507.18918" target="_blank" rel="noopener">Hugging Face</a></p>
+</footer>
+
+<script src="static/page.js?v=5"></script>
+</body>
+</html>
