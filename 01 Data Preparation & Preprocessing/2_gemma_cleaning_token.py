@@ -1,0 +1,139 @@
+import os
+import json
+import csv
+from tqdm import tqdm
+from multiprocessing import Pool
+import torch
+
+# Parent folder path containing all layer folders
+parent_folder_path = "./gemma-2-2b-gemmascope-res-16k/"
+
+# Function to dynamically set the output file based on token window size
+def get_output_file_path(window_size):
+    return f'./all_layers_output_window_{window_size}.csv'
+
+def process_file(file_path, window_size):
+    import json
+    
+    with open(file_path, 'r', encoding='utf-8') as file:
+        data = json.load(file)
+
+    results = []
+    for entry in data:
+        # Layer and index information
+        layer_number = int(entry["layer"].split('-')[0])
+        index_number = entry["index"]
+
+        # Sort activations by maxValue in descending order
+        entry["activations"].sort(key=lambda x: x["maxValue"], reverse=True)
+
+        # Remove duplicate activations based on `maxValue` and `tokens`
+        unique_activations = []
+        seen_activations = set()
+
+        for activation in entry["activations"]:
+            activation_id = (activation["maxValue"], tuple(activation["tokens"]))
+            if activation_id not in seen_activations:
+                seen_activations.add(activation_id)
+                unique_activations.append(activation)
+
+        entry["activations"] = unique_activations
+
+        if entry["activations"]:
+            first_max_value = entry["activations"][0]["maxValue"]
+            threshold = 0.8 * first_max_value
+        else:
+            continue  # Skip entries without activations
+
+        seq_num = 0
+        for activation in entry["activations"]:
+            if activation["maxValue"] >= threshold:
+                # Step 1: Construct the initial token-based phrase window
+                sentence = ''.join(token.replace('▁', ' ') for token in activation["tokens"]).strip()
+                tokens = activation["tokens"]
+                max_value_token_index = activation["maxValueTokenIndex"]
+
+                # Create token-based window
+                start_idx = max(0, max_value_token_index - window_size)
+                end_idx = min(len(tokens), max_value_token_index + window_size + 1)
+                phrase_window = ''.join(token.replace('▁', ' ') for token in tokens[start_idx:end_idx]).strip()
+
+                if not phrase_window:
+                    continue
+
+                # Step 2: Apply word-based sliding window logic
+                words = phrase_window.split()
+                middle_word_index = len(words) // 2  # Start from the middle word
+
+                # Extract a word-based window around the middle word
+                word_start_idx = max(0, middle_word_index - window_size)
+                word_end_idx = min(len(words), middle_word_index + window_size + 1)
+                final_phrase_window = ' '.join(words[word_start_idx:word_end_idx])
+
+                # Store the results
+                max_value = activation["maxValue"]
+                max_value_token = activation["tokens"][max_value_token_index]
+
+                results.append([
+                    layer_number,
+                    index_number,
+                    sentence,
+                    max_value,
+                    seq_num,
+                    max_value_token_index,
+                    max_value_token,
+                    final_phrase_window,  # Final word-based phrase window
+                ])
+                seq_num += 1
+            else:
+                break
+
+    return results
+
+def process_layer(chunk, window_size):
+    """
+    Process all files in the given chunk of layer folders.
+    """
+    layer_results = []
+    for layer_folder in chunk:
+        file_list = [f for f in os.listdir(layer_folder) if f.endswith('.json')]
+        for filename in tqdm(file_list, desc=f"Processing {os.path.basename(layer_folder)}", unit="file"):
+            file_path = os.path.join(layer_folder, filename)
+            layer_results.extend(process_file(file_path, window_size))
+    return layer_results
+
+def process_all_layers_parallel(window_size):
+    """
+    Process all layers in parallel using multiple GPUs.
+    """
+    layer_folders = [os.path.join(parent_folder_path, f"{layer}-gemmascope-res-16k") for layer in range(26)]
+    gpu_count = torch.cuda.device_count()
+    
+    # Distribute layers across available GPUs
+    chunks = [layer_folders[i::gpu_count] for i in range(gpu_count)]
+
+    # Use multiprocessing to parallelize processing
+    with Pool(gpu_count) as pool:
+        results = pool.starmap(process_layer, [(chunk, window_size) for chunk in chunks])
+
+    # Combine all results and save to CSV
+    all_results = [result for sublist in results for result in sublist]
+    all_results.sort(key=lambda x: (int(x[1]), int(x[4])))
+
+    output_file = get_output_file_path(window_size)
+    with open(output_file, mode='w', newline='', encoding='utf-8') as file:
+        writer = csv.writer(file)
+        writer.writerow([
+            "Layer Number", "Index Number", "Sentence_en", "original_MaxValue_en",
+            "Sequence", "MaxValueTokenIndex_en", "MaxValueToken_en",
+            "phraseWindow_en"
+        ])
+        writer.writerows(all_results)
+
+    print(f"Data for all layers written to {output_file}")
+
+if __name__ == "__main__":
+    # Test different window sizes
+    for window_size in [50]:
+        print(f"Processing with token window size: {window_size}")
+        process_all_layers_parallel(window_size)
