@@ -1,231 +1,203 @@
-# SAE Language Bias: Analyzing Multilingual Activation Disparities in Gemma-2-2B
+<div align="center">
+<h1>SAE Language Bias: Cross-Linguistic Activation Gaps in Gemma-2-2B</h1>
 
-Code for the paper [Uncovering Cross-Linguistic Disparities in LLMs using Sparse Autoencoders](https://arxiv.org/abs/2507.18918).
+<a href="https://arxiv.org/abs/2507.18918"><img src="assets/embedding_similarity.png" alt="Cosine similarity between English and nine other languages across the 26 layers of Gemma-2-2B" width="80%"></a>
+</div>
 
-**Authors:** Richmond Sin Jing Xuan, Jalil Huseynov, Yang Zhang
+<div align="center">
+<h2>Uncovering Cross-Linguistic Disparities in LLMs using Sparse Autoencoders</h2>
+</div>
+<div align="center">
 
-This is a snapshot of the project code, published without its original commit history.
+[Richmond Sin Jing Xuan](https://richmondsin.github.io/),
+Jalil Huseynov,
+Yang Zhang
 
-## Overview
+National University of Singapore
 
-This repository investigates language bias in feature space using Sparse Autoencoders (SAEs) applied to Gemma-2-2B via Gemma Scope. The study explores how activation disparities emerge across 10 languages, their correlation with multilingual benchmark performance, and the potential for activation-aware fine-tuning to mitigate bias in large language models (LLMs).
+[![arXiv](https://img.shields.io/badge/arXiv-2507.18918-b31b1b)](https://arxiv.org/abs/2507.18918)
+[![Paper page](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Paper-yellow)](https://huggingface.co/papers/2507.18918)
 
-## Objectives
+</div>
 
-1. **Quantify Activation Disparities Across Languages**  
-   Compute activation ratios for each language relative to English to assess systematic disparities in high-dimensional feature space.
+This repository contains the code of **Uncovering Cross-Linguistic Disparities in LLMs using Sparse Autoencoders**.
 
-2. **Evaluate Cross-Linguistic Activation Similarity**  
-   Analyze latent activation space to measure the structural differences between languages before and after transformation into SAE feature space.
+Multilingual LLMs generalize well across languages, but medium-to-low resource languages still score lower on common
+benchmarks. We use Sparse Autoencoders (SAEs) from Gemma Scope to compare how strongly Gemma-2-2B activates for 10 languages,
+across all 26 residual layers. Languages can look similar in embedding space while their SAE features respond much more
+weakly. We then fine-tune with LoRA to bring these activations closer to those of English.
 
-3. **Identify Performance Gaps in Multilingual Benchmarks**  
-   Compare activation disparities with real-world task performance on ARC-Challenge, MMLU, and HellaSwag, using Okapi’s evaluation framework.
+## ✨ Highlights
 
-4. **Fine-Tune for Activation Alignment**  
-   Leverage LoRA-based fine-tuning with an activation alignment objective to close activation gaps and assess its impact on multilingual task performance.
+- 🔍 **Similar embeddings, different activations**: most languages stay above 0.8 cosine similarity to English in the
+  intermediate layers, but their benchmark scores differ widely.
+- 📉 **A gap in every layer**: medium-to-low resource languages have lower SAE activations in all 26 layers. The gap peaks at
+  26.27% in layer 6 and is still 19.89% in layer 25.
+- 🔗 **The gap tracks performance**: the activation difference with English correlates with benchmark accuracy
+  (Pearson's r from -0.93 to -0.95).
+- 🎯 **Activation-aware fine-tuning**: at layer 20, activations rise by 93.87% for Marathi, 87.69% for Malayalam and 86.32% for
+  Hindi, while English keeps at least 90% of its original activation.
+- ⚖️ **Alignment is not sufficient alone**: for Malayalam, ARC-Challenge improves by 1.44 points, but MMLU and HellaSwag drop.
 
-5.	**Assess the Impact of Activation Alignment on Task Performance**
-   Evaluate whether reducing activation disparities translates to improved benchmark scores, particularly for medium-to-low-resource languages.
+## 🌍 Languages
 
-## **Languages Studied**  
+| Group | Languages |
+|---|---|
+| High-resource | English (en, the reference), Chinese (zh), Russian (ru), Spanish (es), Italian (it) |
+| Medium-to-low resource | Indonesian (id), Catalan (ca), Marathi (mr), Malayalam (ml), Hindi (hi) |
 
-| **Category**              | **Languages**                          |
-|---------------------------|----------------------------------------|
-| **High-Resource**         | English (en), Chinese (zh), Russian (ru), Spanish (es), Italian (it) |
-| **Medium-to-Low-Resource** | Indonesian (id), Catalan (ca), Marathi (mr), Malayalam (ml), Hindi (hi) |
+## 🧠 Method
 
----
+- **The data**: we take English phrases from [Neuronpedia](https://www.neuronpedia.org/) that reach at least 80% of a feature's
+  highest activation, keep a window of 3 tokens on each side of the most activated token, and translate them into nine
+  languages with Helsinki-NLP models. This gives about six million phrases.
+- **Embedding similarity**: the cosine similarity between the mean-pooled residual activations of each English phrase and its
+  translations, for each layer.
+- **SAE activations**: the mean activation of each SAE feature in each language, and the percentage gap between the two
+  language groups in each layer.
+- **Fine-tuning**: LoRA with an activation alignment loss. One term pulls the target language's activation toward the English
+  one. The other, weighted by α, keeps English close to its original activation.
 
-## **Repository Structure**
+The main fine-tuning run uses 4,000 samples from all nine non-English languages, α = 1.00, 2 iterations, target layer 20 and
+LoRA on layers 0 to 20.
 
-### 📂 01 Data Preparation & Preprocessing
-- `1_gemma_download.ipynb` – Deploy GEMMA-2-2B and GEMMA Scope locally.
-- `2_gemma_cleaning_word.ipynb` – Clean neuronpedia data with the first word window.
-- `2_gemma_cleaning_token.ipynb` – Clean neuronpedia data with the second token window.
-- `2_gemma_cleaning_char.ipynb` – Clean neuronpedia data with the third character window.
-- `2.5_gemma_data_check.ipynb` – Quality check for the cleaned data.
-- `3_phrase_vs_sentence_word.ipynb` – Visualization to determine the optimal word window size.
-- `3_phrase_vs_sentence_token.ipynb` – Visualization to determine the optimal token window size.
-- `3_phrase_vs_sentence_char.ipynb` – Visualization to determine the optimal character window size.
-- `3.5_gemma_data_check.ipynb` – Quality check for the window-processed data.
-- `4_gemma_translate.ipynb` – Translate English phrases to 9 other languages.
-- `4.5_gemma_data_check.ipynb` – Quality check for the translated data.
+## 📊 Results
 
-### 📂 02 Baseline Activation Calculation & Analysis
-- `5_gemma_calculate_1_base_4k.py` – Activation calculations using GPU 0.
-- `5_gemma_calculate_2_base_4k.py` – Activation calculations using GPU 1.
-- `5_gemma_calculate_3_base_4k.py` – Activation calculations using GPU 2.
-- `5_gemma_calculate_4_base_4k.py` – Activation calculations using GPU 3.
-- `5.5_gemma_data_check.ipynb` – Quality check for activation data.
-- `6_gemma_ratio.ipynb` – Calculate average activation ratios per index.
-- `6.5_gemma_data_check.ipynb` – Quality check for ratio data.
-- `7_gemma_analysis.ipynb` – Analyze activation results for each layer.
-- `8_gemma_analysis_100th.ipynb` – Layer analysis with 4000/100 indices.
-- `run_gemma_in_tmux_1_base_4k.sh` - Start the calculation of activation for 4000 features using the base model for GPU 0.
-- `run_gemma_in_tmux_2_base_4k.sh` - Start the calculation of activation for 4000 features using the base model for GPU 1.
-- `run_gemma_in_tmux_3_base_4k.sh` - Start the calculation of activation for 4000 features using the base model for GPU 2.
-- `run_gemma_in_tmux_4_base_4k.sh` - Start the calculation of activation for 4000 features using the base model for GPU 3.
+### Activation gap between the language groups
 
-### 📂 03 Baseline Benchmark Evaluations
-- `9_gemma_evaluation_arc_data.ipynb` – Extract ARC dataset.
-- `9_gemma_evaluation_hellaswag_data.ipynb` – Extract HellaSwag dataset.
-- `9_gemma_evaluation_mmlu_data.ipynb` – Extract MMLU dataset.
-- `9_gemma_evaluation_truthfulqa_data.ipynb` – Extract TruthfulQA dataset.
-- `10_gemma_evaluation_standardized_data.ipynb` – Standardize datasets across languages.
-- `11_gemma_evaluation_huggingface_data.ipynb` – Prepare data for Hugging Face.
-- `run_gemma_base_eval_in_tmux_1.sh` – Start the evaluation of the base model for GPU 0.
-- `run_gemma_base_eval_in_tmux_2.sh` – Start the evaluation of the base model for GPU 1.
-- `run_gemma_base_eval_in_tmux_3.sh` – Start the evaluation of the base model for GPU 2.
-- `run_gemma_base_eval_in_tmux_4.sh` – Start the evaluation of the base model for GPU 3.
+<p align="center"><img src="assets/activation_gap.png" alt="Activation difference between high-resource and medium-to-low resource languages in each layer" width="80%"></p>
 
-### 📂 04 Residual Activation Calculations & Analysis
-- `residual_layer_similarity_testing.ipynb` – Calculate residual layer activation vectors and analyse their pairwise cosine similarities.
-- `residual_similarity_results/` – Stores the computed cosine similarities and visualizations.
-  - `cosine_similarity_layer_{i}.csv` – Pairwise cosine similarity values for each layer.
-  - `heat_maps.pdf` – Heatmap visualization of the cosine similarity values.
+### Benchmark accuracy of Gemma-2-2B (%)
 
-### 📂 05 Fine-Tuning LLM
-- `12_gemma_calculate_1_base_16k.py` – Activation calculation for all features using GPU 0.
-- `12_gemma_calculate_2_base_16k.py` – Activation calculation for all features using GPU 1.
-- `12_gemma_calculate_3_base_16k.py` – Activation calculation for all features using GPU 2.
-- `12_gemma_calculate_4_base_16k.py` – Activation calculation for all features using GPU 3.
-- `12.5_gemma_data_check.ipynb` – Quality check for activation data.
-- `13_gemma_finetune.ipynb` – Fine-tune Gemma-2-2b model.
-- `13_gemma_finetune_4k_1_old.py` – Fine-tune model with additional ml freeze on GPU 0 (4K features).
-- `13_gemma_finetune_4k_1.py` – Fine-tune model on GPU 0 (4K features).
-- `13_gemma_finetune_4k_2.py` – Fine-tune model on GPU 1 (4K features).
-- `13_gemma_finetune_4k_3.py` – Fine-tune model on GPU 2 (4K features).
-- `13_gemma_finetune_4k_4.py` – Fine-tune model on GPU 3 (4K features).
-- `13_gemma_finetune_16k_1.py` – Fine-tune model on GPU 0 (all features).
-- `13_gemma_finetune_16k_2.py` – Fine-tune model on GPU 1 (all features).
-- `13_gemma_finetune_16k_3.py` – Fine-tune model on GPU 2 (all features).
-- `13_gemma_finetune_16k_4.py` – Fine-tune model on GPU 3 (all features).
-- `13.5_gemma_data_check.ipynb` – Quality check for fine-tuned data.
-- `13.5_gemma_conversation_check.ipynb` – Generate text using fine-tuned model.
-- `run_gemma_finetune_4k_in_tmux_1_old.sh` - Start the finetuning of the model with additional ml freeze and 4000 features data on GPU 0.
-- `run_gemma_finetune_4k_in_tmux_1.sh` - Start the finetuning of the model with 4000 features data on GPU 0.
-- `run_gemma_finetune_4k_in_tmux_2.sh` - Start the finetuning of the model with 4000 features data on GPU 1.
-- `run_gemma_finetune_4k_in_tmux_3.sh` - Start the finetuning of the model with 4000 features data on GPU 2.
-- `run_gemma_finetune_4k_in_tmux_4.sh` - Start the finetuning of the model with 4000 features data on GPU 3.
-- `run_gemma_finetune_16k_in_tmux_1.sh` - Start the finetuning of the model with all features data on GPU 0.
-- `run_gemma_finetune_16k_in_tmux_2.sh` - Start the finetuning of the model with all features data on GPU 1.
-- `run_gemma_finetune_16k_in_tmux_3.sh` - Start the finetuning of the model with all features data on GPU 2.
-- `run_gemma_finetune_16k_in_tmux_4.sh` - Start the finetuning of the model with all features data on GPU 3.
-- `run_gemma_in_tmux_1_base_16k.sh` - Start the calculation of activation for all features using the base model. for GPU 0.
-- `run_gemma_in_tmux_2_base_16k.sh` - Start the calculation of activation for all features using the base model. for GPU 1.
-- `run_gemma_in_tmux_3_base_16k.sh` - Start the calculation of activation for all features using the base model. for GPU 2.
-- `run_gemma_in_tmux_4_base_16k.sh` - Start the calculation of activation for all features using the base model. for GPU 3.
+| Language | ARC-Challenge | HellaSwag | MMLU |
+|---|---|---|---|
+| English | 53.67 | 76.23 | 49.15 |
+| Chinese | 42.22 | 54.98 | 40.71 |
+| Russian | 37.90 | 54.54 | 40.22 |
+| Spanish | 45.07 | 62.95 | 44.57 |
+| Italian | 43.91 | 57.72 | 43.70 |
+| Indonesian | 40.14 | 55.92 | 42.30 |
+| Catalan | 38.71 | 50.24 | 42.16 |
+| Marathi | 26.16 | 30.99 | 31.54 |
+| Malayalam | 26.34 | 29.44 | 29.05 |
+| Hindi | 30.47 | 39.77 | 35.85 |
 
-### 📂 06 Fine-Tuned Benchmark Evaluations
-- `14_gemma_evaluation_base_arc.ipynb` – ARC test on base model.
-- `14_gemma_evaluation_base_hellaswag.ipynb` – HellaSwag test on base model.
-- `14_gemma_evaluation_base_mmlu.ipynb` – MMLU test on base model.
-- `14_gemma_evaluation_base_truthfulqa.ipynb` – TruthfulQA test on base model.
-- `14_gemma_evaluation_finetuned_arc.ipynb` – ARC test on fine-tuned model.
-- `14_gemma_evaluation_finetuned_hellaswag.ipynb` – HellaSwag test on fine-tuned model.
-- `14_gemma_evaluation_finetuned_mmlu.ipynb` – MMLU test on fine-tuned model.
-- `14_gemma_evaluation_finetuned_truthfulqa.ipynb` – TruthfulQA test on fine-tuned model.
-- `run_gemma_finetuned_eval_in_tmux_1.sh` - Start the evaluation of the finetuned model for GPU 0.
-- `run_gemma_finetuned_eval_in_tmux_2.sh` - Start the evaluation of the finetuned model for GPU 1.
-- `run_gemma_finetuned_eval_in_tmux_3.sh` - Start the evaluation of the finetuned model for GPU 2.
-- `run_gemma_finetuned_eval_in_tmux_4.sh` - Start the evaluation of the finetuned model for GPU 3.
+<details>
+<summary>The same results as a figure</summary>
 
-### 📂 07 Fine-Tuned Activation Calculation & Analysis
-- `15_gemma_calculate_1_finetuned_4k.py` – Activation calculation using fine-tuned model (GPU 0, 4K features).
-- `15_gemma_calculate_1_finetuned_16k.py` – Activation calculation using fine-tuned model (GPU 0, all features).
-- `15_gemma_calculate_2_finetuned_4k.py` – Activation calculation using fine-tuned model (GPU 1, 4K features).
-- `15_gemma_calculate_2_finetuned_16k.py` – Activation calculation using fine-tuned model (GPU 1, all features).
-- `15_gemma_calculate_3_finetuned_4k.py` – Activation calculation using fine-tuned model (GPU 2, 4K features).
-- `15_gemma_calculate_3_finetuned_16k.py` – Activation calculation using fine-tuned model (GPU 2, all features).
-- `15_gemma_calculate_4_finetuned_4k.py` – Activation calculation using fine-tuned model (GPU 3, 4K features).
-- `15_gemma_calculate_4_finetuned_16k.py` – Activation calculation using fine-tuned model (GPU 3, all features).
-- `15.5_gemma_data_check.ipynb` – Quality check for activation data.
-- `16_gemma_ratio_finetuned.ipynb` – Calculate activation ratio for fine-tuned model.
-- `16.5_gemma_data_check.ipynb` – Quality check for activation ratio.
-- `17_gemma_analysis_finetuned.ipynb` – Fine-tuned activation analysis per layer.
-- `18_gemma_analysis_100th_finetuned.ipynb` – Visualization of fine-tuned activations (4000/100 indices).
-- `run_gemma_in_tmux_1_finetuned_4k.sh` - Start the calculation of activation for 4000 features using the finetuned model for GPU 0.
-- `run_gemma_in_tmux_2_finetuned_4k.sh` - Start the calculation of activation for 4000 features using the finetuned model for GPU 1.
-- `run_gemma_in_tmux_3_finetuned_4k.sh` - Start the calculation of activation for 4000 features using the finetuned model for GPU 2.
-- `run_gemma_in_tmux_4_finetuned_4k.sh` - Start the calculation of activation for 4000 features using the finetuned model for GPU 3.
-- `run_gemma_in_tmux_1_finetuned_16k.sh` - Start the calculation of activation for all features using the finetuned model for GPU 0.
-- `run_gemma_in_tmux_2_finetuned_16k.sh` - Start the calculation of activation for all features using the finetuned model for GPU 1.
-- `run_gemma_in_tmux_3_finetuned_16k.sh` - Start the calculation of activation for all features using the finetuned model for GPU 2.
-- `run_gemma_in_tmux_4_finetuned_16k.sh` - Start the calculation of activation for all features using the finetuned model for GPU 3.
+<p align="center"><img src="assets/benchmark_accuracy.png" alt="Benchmark accuracy of each language on ARC-Challenge, HellaSwag and MMLU" width="80%"></p>
 
+</details>
 
+### After fine-tuning (layer 20)
 
+<p align="center"><img src="assets/finetuning_gains.png" alt="Activation improvement and English activation retention for each language after fine-tuning" width="80%"></p>
 
-### Miscellaneous Files
-- `.gitignore` – Ignore unnecessary files.
-- `README.md` – Documentation for the repository.
-- `requirements.txt` – List of dependencies.
-- `tasks_list.txt` – Tasks list for lm-evaluation-harness.
+| Malayalam accuracy (%) | Original | Fine-tuned |
+|---|---|---|
+| ARC-Challenge | 26.34 | 27.77 |
+| MMLU | 29.05 | 25.10 |
+| HellaSwag | 29.44 | 27.03 |
 
----
+## 🛠️ Installation
 
-## **Installation**  
+### Requirements
 
-Clone the repository and install dependencies:
+- NVIDIA GPUs. We used one workstation with four RTX A6000 GPUs, so most steps come as four scripts, one for each GPU.
+- `tmux` for the `run_*.sh` launchers.
+- Access to [Gemma-2-2B](https://huggingface.co/google/gemma-2-2b) and [Gemma Scope](https://huggingface.co/google/gemma-scope-2b-pt-res)
+  on Hugging Face.
+
+### Install
 
 ```bash
-git clone https://github.com/richmondsin/sae_language_bias.git
-cd sae_language_bias
+git clone https://github.com/richmondsin/sae_language_bias.git && cd sae_language_bias
 pip install -r requirements.txt
+# also used by the code, but not pinned in requirements.txt
+pip install peft lm_eval
 ```
 
-## Key Analyses
+## 🧑‍💻 Usage
 
-1. **Activation Space vs. Feature Space Discrepancies**:  
-   •	Activation similarity in latent space does not guarantee equitable feature space representations.
-	•	Medium-to-low-resource languages show systematic activation suppression in early layers.
-	•	These disparities align with real-world multilingual performance gaps.
+The folders are numbered in the order of the pipeline, and so are the files inside them. The scripts read and write files in
+the folder they run from, so place the model and the output of the previous step there first. Settings such as `target_layer`
+and `layer_to_process` are set inside each script.
 
-2. **Layer-Wise Activation Disparities**:  
-   •	Activation gaps peak at early layers (e.g., Layer 6: -26.27% for medium-low-resource languages).
-	•	Disparities persist but decrease in deeper layers, indicating a shift toward shared linguistic representations.
+| Step | Folder | Main files |
+|---|---|---|
+| Download the model and SAEs, clean and translate the phrases | `01 Data Preparation & Preprocessing` | `1_gemma_download.ipynb`, `2_gemma_cleaning_*.py`, `4_gemma_translate.py` |
+| Calculate and analyze the base activations | `02 Baseline Activation Calculation & Analysis` | `5_gemma_calculate_*_base_4k.py`, `6_gemma_ratio.ipynb`, `7_gemma_analysis.ipynb` |
+| Prepare the benchmark data | `03 Baseline Benchmark Evaluations` | `9_*.ipynb`, `10_*.ipynb`, `11_*.ipynb` |
+| Compare the residual activations | `04 Residual Activation Calculations & Analysis` | `residual_layer_similarity_testing.ipynb` |
+| Fine-tune the model | `05 Fine-tuning LLM` | `13_gemma_finetune_4k_*.py`, `13_gemma_finetune_16k_*.py` |
+| Test the base and fine-tuned models | `06 Fine-tuned Benchmark Evaluations` | `14_gemma_evaluation_base_*.py`, `14_gemma_evaluation_finetuned_*.py` |
+| Calculate and analyze the fine-tuned activations | `07 Fine-tuned Activation Calculation & Analysis` | `15_gemma_calculate_*_finetuned_*.py`, `16_*.ipynb`, `17_*.ipynb` |
 
-3.	**Multilingual Benchmark Performance (Okapi Evaluation Framework)**:
-	•	Evaluations on ARC-Challenge, HellaSwag, and MMLU confirm that languages with lower activations consistently underperform.
-	•	Performance gaps correlate with activation disparities, reinforcing the need for activation-aware training.
+`4k` files use the first 4,000 SAE features of a layer, and `16k` files use all 16,384.
 
-4.	**Fine-Tuning with Activation Alignment**:
-	•	LoRA-based fine-tuning on activation alignment increased Malayalam’s activation by +70.35% at Layer 20.
-	•	Benchmark scores improved modestly (e.g., ARC-Challenge: +1.44 points, +5.47% improvement).
-	•	While alignment improves activations, performance gains remain constrained, highlighting the need for further adaptation strategies.
+### Calculate the activations
 
-## Fine-Tuning Details
+```bash
+cd "02 Baseline Activation Calculation & Analysis"
+# GPU 0; scripts 2 to 4 are for the other GPUs
+bash run_gemma_in_tmux_1_base_4k.sh
+```
 
-### Configuration for Activation Alignment Experiments
+### Fine-tune
 
-We conducted three fine-tuning experiments to analyze activation alignment and its effects across different settings.
+```bash
+cd "05 Fine-tuning LLM"
+bash run_gemma_finetune_4k_in_tmux_1.sh
+```
 
-#### Experiment 1: Activation Alignment for All Languages (Layer 20)
-- **Objective**: Evaluate activation alignment across multiple languages at Layer 20.
-- **Data Size**: 4,000 indices  
-- **Regularization Weight (α)**: 1.00  
-- **Iterations**: 2  
-- **Fine-tuned Layers**: 0–20  
+### Test a model
 
-#### Experiment 2: Activation Alignment for Malayalam Across All Layers
-- **Objective**: Assess activation alignment for Malayalam across all layers (0-25) of the model.
-- **Data Size**: 4,000 indices  
-- **Regularization Weight (α)**: 1.00  
-- **Iterations**: 2  
-- **Fine-tuned Layers**: All  
+The evaluation launchers read `HF_TOKEN` from a `.env` file in the same folder. Keep that file out of git.
 
-#### Experiment 3: Malayalam Benchmark Performance (Layer 20)
-- **Objective**: Investigate the impact of activation alignment on Malayalam's performance across different benchmarks (ARC-C, MMLU & HellaSwag) at Layer 20.
-- **Data Size**: 4,000 indices  
-- **Regularization Weight (α)**: 1.00  
-- **Iterations**: 2  
-- **Fine-tuned Layers**: 0–20   
+```bash
+cd "06 Fine-tuned Benchmark Evaluations"
+bash run_gemma_finetuned_eval_in_tmux_1.sh
+```
 
-## Future Directions
-1. **Enhancing Activation Alignment**:
-	•	Experiment with different regularization terms to improve activation convergence.
-	•	Investigate cross-lingual knowledge transfer effects.
-2. **Task-Specific Fine-Tuning**:
-	•	Adapt activation-aware training for specific tasks.
-3. **Expanding Evaluation to Other LLMs**:
-	•	Compare Gemma-2B to other multilingual models (e.g., GPT, LLaMA).
+> [!WARNING]
+> The evaluation scripts upload their results and samples to a **public** Hugging Face repository
+> (`push_results_to_hub=True`, `public_repo=True`). Change `--hf_hub_log_args` first if you do not want this.
+
+## 📁 Repository layout
+
+```text
+01 Data Preparation & Preprocessing/               download, cleaning, context windows, translation
+02 Baseline Activation Calculation & Analysis/     SAE activations of the base model, ratios and plots
+03 Baseline Benchmark Evaluations/                 ARC-Challenge, HellaSwag, MMLU and TruthfulQA data
+04 Residual Activation Calculations & Analysis/    cosine similarity of the residual activations, with results
+05 Fine-tuning LLM/                                training data and LoRA fine-tuning
+06 Fine-tuned Benchmark Evaluations/               tests of the base and fine-tuned models
+07 Fine-tuned Activation Calculation & Analysis/   SAE activations of the fine-tuned model, ratios and plots
+assets/                                            the figures of this README
+requirements.txt                                   Python packages
+tasks_list.txt                                     the tasks of lm-evaluation-harness
+```
+
+Files with `.5` in their number, such as `2.5_gemma_data_check.ipynb`, are mostly checks of the previous step's output. This
+is a snapshot of the project code, published without its original commit history.
+
+## 📝 Citation
+
+```bibtex
+@misc{sin2025uncovering,
+  title  = {Uncovering Cross-Linguistic Disparities in LLMs using Sparse Autoencoders},
+  author = {{Richmond Sin Jing Xuan} and Jalil Huseynov and Yang Zhang},
+  year   = {2025},
+  eprint = {2507.18918},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url    = {https://arxiv.org/abs/2507.18918}
+}
+```
+
+## 🙏 Acknowledgements
+
+We build on [Gemma-2-2B](https://huggingface.co/google/gemma-2-2b),
+[Gemma Scope](https://huggingface.co/google/gemma-scope-2b-pt-res), [Neuronpedia](https://www.neuronpedia.org/), the
+[Helsinki-NLP](https://huggingface.co/Helsinki-NLP) translation models, [Okapi](https://github.com/nlp-uoregon/Okapi) and
+[lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness).
