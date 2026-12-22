@@ -1,7 +1,7 @@
 <div align="center">
-<h1>SAE Language Bias: Cross-Linguistic Activation Gaps in Gemma-2-2B</h1>
+<h1>Multilingual-SAE: Cross-Linguistic Activation Gaps in Gemma-2-2B</h1>
 
-<a href="https://richmondsin.github.io/sae_language_bias/"><img src="assets/embedding_similarity.png" alt="Cosine similarity between English and nine other languages across the 26 layers of Gemma-2-2B" width="80%"></a>
+<a href="https://richmondsin.github.io/Multilingual-SAE/"><img src="assets/embedding_similarity.png" alt="Cosine similarity between English and nine other languages across the 26 layers of Gemma-2-2B" width="80%"></a>
 </div>
 
 <div align="center">
@@ -15,7 +15,7 @@ Yang Zhang
 
 National University of Singapore
 
-[![Website](https://img.shields.io/badge/Website-SAE%20Language%20Bias-blue)](https://richmondsin.github.io/sae_language_bias/)
+[![Website](https://img.shields.io/badge/Website-Multilingual--SAE-blue)](https://richmondsin.github.io/Multilingual-SAE/)
 [![arXiv](https://img.shields.io/badge/arXiv-2507.18918-b31b1b)](https://arxiv.org/abs/2507.18918)
 [![Paper page](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Paper-yellow)](https://huggingface.co/papers/2507.18918)
 
@@ -27,7 +27,7 @@ Multilingual LLMs generalize well across languages, but medium-to-low resource l
 benchmarks. We use Sparse Autoencoders (SAEs) from Gemma Scope to compare how strongly Gemma-2-2B activates for 10 languages,
 across all 26 residual layers. Languages can look similar in embedding space while their SAE features respond much more
 weakly. We then fine-tune with LoRA to bring these activations closer to those of English. The project page is
-[richmondsin.github.io/sae_language_bias](https://richmondsin.github.io/sae_language_bias/).
+[richmondsin.github.io/Multilingual-SAE](https://richmondsin.github.io/Multilingual-SAE/).
 
 ## ✨ Highlights
 
@@ -113,7 +113,7 @@ LoRA on layers 0 to 20.
 ### Install
 
 ```bash
-git clone https://github.com/richmondsin/sae_language_bias.git && cd sae_language_bias
+git clone https://github.com/richmondsin/Multilingual-SAE.git && cd Multilingual-SAE
 pip install -r requirements.txt
 # also used by the code, but not pinned in requirements.txt
 pip install peft lm_eval
